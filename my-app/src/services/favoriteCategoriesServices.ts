@@ -12,9 +12,11 @@ export const getFavoriteCategories = async (
       return { status: false, data: null, message: '缺少使用者 ID' };
     }
 
-    const data = await fetch(`${URL}?owner_id=${ownerId}`).then((res) =>
-      res.json(),
-    );
+    const res = await fetch(`${URL}?owner_id=${ownerId}`);
+    const data = await res.json();
+    if (!res.ok) {
+      return { status: false, data: null, message: data?.message ?? '查詢失敗' };
+    }
 
     return { status: true, data, message: 'success' };
   } catch (error) {
@@ -31,13 +33,17 @@ export const putFavoriteCategories = async (
   message: string;
 }> => {
   try {
-    const result = await fetch(URL, {
+    const res = await fetch(URL, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(data),
-    }).then((res) => res.json());
+    });
+    const result = await res.json();
+    if (!res.ok) {
+      return { status: false, message: result?.message ?? '更新失敗' };
+    }
 
     return { status: true, data: result, message: 'success' };
   } catch (error) {

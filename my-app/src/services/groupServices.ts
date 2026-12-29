@@ -66,7 +66,11 @@ export const getGroups = async (
   message: string;
 }> => {
   try {
-    const data = await fetch(`${URL}?id=${user_id}`).then((res) => res.json());
+    const res = await fetch(`${URL}?id=${user_id}`);
+    const data = await res.json();
+    if (!res.ok) {
+      return { status: false, data: [], message: data?.message ?? '查詢失敗' };
+    }
     return { status: true, data, message: 'success' };
   } catch (error) {
     console.error(error);
@@ -82,12 +86,16 @@ export const removeGroupMember = async (
   message: string;
 }> => {
   try {
-    await fetch(
+    const res = await fetch(
       `/api/aurora/group/member?account_id=${accountId}&user_id=${userId}`,
       {
         method: 'DELETE',
       },
     );
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      return { status: false, message: body?.message ?? '移除失敗' };
+    }
     return { status: true, message: 'success' };
   } catch (error) {
     console.error(error);
@@ -106,9 +114,13 @@ export const getGroupMembers = async (
     if (!accountId) {
       return { status: false, data: [], message: '缺少帳本 ID' };
     }
-    const data = await fetch(`/api/aurora/group/members?account_id=${accountId}`).then(
-      (res) => res.json(),
+    const res = await fetch(
+      `/api/aurora/group/members?account_id=${accountId}`,
     );
+    const data = await res.json();
+    if (!res.ok) {
+      return { status: false, data: [], message: data?.message ?? '查詢失敗' };
+    }
     return { status: true, data, message: 'success' };
   } catch (error) {
     console.error(error);

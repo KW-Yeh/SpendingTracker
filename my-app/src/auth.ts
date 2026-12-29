@@ -1,6 +1,7 @@
 import NextAuth from 'next-auth';
 import GoogleProvider from 'next-auth/providers/google';
 import LineProvider from 'next-auth/providers/line';
+import { getUser } from '@/services/user';
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
@@ -21,29 +22,24 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     signIn: '/login',
   },
   callbacks: {
-    async jwt({ token, user, trigger }) {
+    async jwt({ token, user }) {
       // 首次登入時，user 物件存在
       if (user) {
         token.email = user.email;
         token.name = user.name;
-
-        // Fetch user_id on first login and store in token
-        if (user.email) {
-          try {
-            const { getUser } = await import('@/services/userServices');
-            const response = await getUser(user.email);
-            if (response.status && response.data) {
-              token.userId = response.data.user_id;
-            }
-          } catch (error) {
-            console.error('[JWT] Error fetching user_id:', error);
-          }
-        }
       }
 
-      // Allow manual token updates
-      if (trigger === 'update' && token.userId) {
-        // Token already has userId, keep it
+      // Resolve the DB user_id until it is known. On a first login the user row
+      // is only created afterwards (UserConfigProvider → POST /user), so this
+      // cannot be limited to the sign-in call.
+      if (!token.userId && token.email) {
+        try {
+          const dbUser = await getUser(token.email);
+          // BIGINT comes back from pg as a string
+          if (dbUser) token.userId = Number(dbUser.user_id);
+        } catch (error) {
+          console.error('[JWT] Error fetching user_id:', error);
+        }
       }
 
       return token;

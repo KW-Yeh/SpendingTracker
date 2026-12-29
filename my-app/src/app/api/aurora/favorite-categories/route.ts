@@ -2,46 +2,21 @@ import {
   getFavoriteCategories,
   putFavoriteCategories,
 } from '@/services/favoriteCategories';
-import { NextResponse } from 'next/server';
+import { assertSelf, requireUser, withApiErrors } from '@/utils/apiAuth';
 
-export async function GET(req: Request) {
-  try {
-    const url = new URL(req.url);
-    const ownerId = url.searchParams.get('owner_id');
+export const GET = withApiErrors(async (req) => {
+  const user = await requireUser();
+  assertSelf(user, new URL(req.url).searchParams.get('owner_id'));
+  return Response.json(await getFavoriteCategories(user.user_id));
+});
 
-    if (!ownerId) {
-      return Response.json({ message: '缺少使用者 ID' }, { status: 400 });
-    }
-
-    const data = await getFavoriteCategories(Number(ownerId));
-    return NextResponse.json(data);
-  } catch (error) {
-    console.error(error);
-    return Response.json(
-      {
-        status: false,
-        message:
-          error instanceof Error ? error.message : 'Internal Server Error',
-      },
-      { status: 500 },
-    );
-  }
-}
-
-export async function PUT(req: Request) {
-  try {
-    const body = await req.json();
-    const result = await putFavoriteCategories(body);
-    return Response.json(result);
-  } catch (error) {
-    console.error(error);
-    return Response.json(
-      {
-        status: false,
-        message:
-          error instanceof Error ? error.message : 'Internal Server Error',
-      },
-      { status: 500 },
-    );
-  }
-}
+export const PUT = withApiErrors(async (req) => {
+  const user = await requireUser();
+  const body = await req.json();
+  assertSelf(user, body.owner_id);
+  const result = await putFavoriteCategories({
+    ...body,
+    owner_id: user.user_id,
+  });
+  return Response.json(result);
+});

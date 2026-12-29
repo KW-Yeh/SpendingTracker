@@ -1,4 +1,4 @@
-import { getDb } from '@/utils/getAurora';
+import { getDb, getPool } from '@/utils/getAurora';
 
 /**
  * 根據 Email 查詢使用者
@@ -8,8 +8,8 @@ export async function getUser(email: string): Promise<User | null> {
     throw new Error('缺少 Email 資訊');
   }
 
-  console.log('[DB getUser] Querying user with email:', email);
-  const db = await getDb();
+  // Runs on every authenticated request, so reuse the pool.
+  const db = await getPool();
 
   const query = `
     SELECT
@@ -24,14 +24,11 @@ export async function getUser(email: string): Promise<User | null> {
   `;
 
   const result = await db.query(query, [email]);
-  console.log('[DB getUser] Query result rows:', result.rows.length);
 
   if (result.rows.length === 0) {
-    console.log('[DB getUser] ⚠️ No user found for email:', email);
     return null;
   }
 
-  console.log('[DB getUser] ✅ User found:', result.rows[0]);
   return result.rows[0];
 }
 

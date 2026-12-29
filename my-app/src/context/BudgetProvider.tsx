@@ -19,6 +19,7 @@ import {
   useState,
   startTransition,
 } from 'react';
+import { toast } from 'sonner';
 
 const INIT_CTX_VAL: {
   loading: boolean;
@@ -111,6 +112,8 @@ export const BudgetProvider = ({ children }: { children: ReactNode }) => {
         const res = await putBudgetAPI(data);
         if (res.status && res.data) {
           handleState(res.data, data.account_id);
+        } else {
+          toast.error(res.message);
         }
       } catch (error) {
         console.error('[BudgetProvider] Error updating budget in API:', error);
@@ -125,8 +128,9 @@ export const BudgetProvider = ({ children }: { children: ReactNode }) => {
     async (accountId: number) => {
       setIsFetching(true);
       try {
-        await deleteBudgetAPI(accountId);
-        handleState(null, accountId);
+        const res = await deleteBudgetAPI(accountId);
+        if (res.status) handleState(null, accountId);
+        else toast.error(res.message);
       } catch (error) {
         console.error(
           '[BudgetProvider] Error deleting budget from API:',

@@ -50,6 +50,14 @@ function remove(key: string): void {
   }
 }
 
+/** Drops every cached entry, e.g. when a different account signs in. */
+export function clearLocalCache(): void {
+  if (!isBrowser()) return;
+  Object.keys(window.localStorage)
+    .filter((key) => key.startsWith(PREFIX))
+    .forEach(remove);
+}
+
 // --- User ---
 export const getCachedUser = (): User | null => read<User>(KEYS.user);
 export const setCachedUser = (user: User): void => write(KEYS.user, user);

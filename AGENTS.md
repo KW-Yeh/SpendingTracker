@@ -68,6 +68,7 @@ These are the rules agents must not violate. For deeper context, see `CLAUDE.md`
 - **`cd my-app` before every command.** The repo root has no `package.json` for the app. Running npm from root silently fails or hits the wrong scope.
 - **`getAurora.ts` is the only DB entry point.** `getPool()` for API routes (singleton), `getDb()` for one-shot queries. The file is `server-only` — never import from client components.
 - **API routes return `{ status: boolean, data?, message? }`.** Do not invent a different response shape.
+- **Every `/api/aurora` handler is authorized.** Wrap it in `withApiErrors` and call `requireUser()` first, then `requireMembership(user, accountId, 'read' | 'write' | 'owner')` for ledger data or `assertSelf()` for user data (`src/utils/apiAuth.ts`). Never act on a client-supplied user id or email. Viewers are read-only. The `widget/*` routes are the exception: they do their own session / signed-token checks.
 - **Provider order is fixed.** `SessionProvider → DateProvider → GroupProvider → UserConfigProvider → FavoriteCategoriesProvider → SpendingProvider → BudgetProvider`. Inner providers depend on outer ones; reordering causes silent context failures.
 - **All global types live in `src/types/type.d.ts` (ambient).** Never duplicate type definitions; never add a new `types/` file without removing the duplicate.
 - **New feature flow:** `src/services/*.ts` (server DB) → `src/app/api/aurora/` (route) → `src/services/*Services.ts` (client fetch) → context/hook → component.

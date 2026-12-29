@@ -45,7 +45,7 @@ The backend connects to **AWS Aurora DSQL** (PostgreSQL-compatible) or a standar
 
 Connection is configured via environment variables — either `DATABASE_URL` (simplest) or individual `PGHOST`/`PGUSER`/`PGPASSWORD`/`PGDATABASE`/`PGPORT` vars. For DSQL, set `AURORA_DSQL_HOST`, `AURORA_DSQL_REGION`, `AURORA_DSQL_USER`, `AURORA_DSQL_DB`, plus AWS credentials.
 
-Auth is handled by **NextAuth v5** (via `@/auth`) with both Google and LINE OAuth providers (JWT session strategy). On first login, the `jwt` callback resolves the email to a DB `user_id` and stores it on the token, so the session user object always carries an integer `userId`.
+Auth is handled by **NextAuth v5** (via `@/auth`) with both Google and LINE OAuth providers (JWT session strategy). The `jwt` callback resolves the email to a DB `user_id` and stores it on the token. On a first login the DB user is only created afterwards (`UserConfigProvider` → `POST /api/aurora/user`), so `session.user.userId` can be missing until the next session refresh.
 
 ### Data Layer: Cloud-first (API source of truth)
 
@@ -81,6 +81,8 @@ Key contexts:
 5. Syncs transactions for the current month
 
 ### API Routes (`src/app/api/aurora/`)
+
+All API routes (except the token-authenticated `widget/summary`) require a signed-in session and check ledger membership/role via `src/utils/apiAuth.ts` (401/403 with `{ status: false, message }`). The only endpoints reachable without a DB user or membership are `GET`/`POST user` and the invite preview (`GET groups?type=single`), which still need a session.
 
 All API routes use `getPool()` and pattern: `GET/POST/PUT/DELETE` → query DB → return `{ status: boolean, data?, message? }`.
 
