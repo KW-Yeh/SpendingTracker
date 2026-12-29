@@ -5,7 +5,7 @@ import { useGroupCtx } from '@/context/GroupProvider';
 import { useGetSpendingCtx } from '@/context/SpendingProvider';
 import { useUserConfigCtx } from '@/context/UserConfigProvider';
 import { getStartEndOfMonth } from '@/utils/getStartEndOfMonth';
-import { getCookie } from '@/utils/handleCookie';
+import { getCookie, setCookie } from '@/utils/handleCookie';
 import { useSession } from 'next-auth/react';
 import { useEffect, useRef } from 'react';
 
@@ -38,6 +38,19 @@ export const usePrepareData = () => {
       syncFavorites(effectiveUserId);
     }
   }, [effectiveUserId, syncGroup, syncFavorites]);
+
+  // Widget links carry the ledger they display (`?groupId=`), which may differ
+  // from the one last used here. Applied once so later switches still win.
+  const hasAppliedLinkedGroup = useRef(false);
+  useEffect(() => {
+    if (groups.length === 0 || hasAppliedLinkedGroup.current) return;
+    hasAppliedLinkedGroup.current = true;
+    const linkedId = new URLSearchParams(window.location.search).get('groupId');
+    const linkedGroup = groups.find((g) => String(g.account_id) === linkedId);
+    if (!linkedGroup) return;
+    setCookie('currentGroupId', String(linkedGroup.account_id), { expires: 7 });
+    setCurrentGroup(linkedGroup);
+  }, [groups, setCurrentGroup]);
 
   // Resolve currentGroup from cookie or default once groups land.
   useEffect(() => {

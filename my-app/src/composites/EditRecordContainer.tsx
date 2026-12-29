@@ -18,14 +18,21 @@ const createEmptyRecord = (): SpendingRecord => ({
   date: new Date().toISOString(),
 });
 
-const EditRecordContainer = ({ recordId }: { recordId?: string | null }) => {
+interface Props {
+  recordId?: string | null;
+  /** Opened from the home-screen widget, so there is no page to go back to. */
+  fromWidget?: boolean;
+}
+
+const EditRecordContainer = ({ recordId, fromWidget = false }: Props) => {
   const router = useRouter();
   const [emptyRecord] = useState(createEmptyRecord);
   const { data } = useGetSpendingCtx();
 
   const handleOnClose = useCallback(() => {
-    router.back();
-  }, [router]);
+    if (fromWidget) router.replace('/transactions');
+    else router.back();
+  }, [router, fromWidget]);
 
   const matchedRecord = recordId
     ? data.find((record) => record.id === recordId)

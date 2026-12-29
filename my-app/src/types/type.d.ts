@@ -227,3 +227,20 @@ type CategoryKey =
   | 'other'
   | 'salary'
   | 'bonus';
+
+// Payload of /api/aurora/widget/summary, consumed by
+// public/scriptable/spending-widget.js
+interface WidgetSummary {
+  groupId: number;
+  groupName: string;
+  month: number; // 1-12
+  monthOutcome: number;
+  todayOutcome: number;
+  monthBudget: number; // 0 when no budget is set
+  recent: {
+    category: string;
+    description: string;
+    amount: number;
+    type: string;
+  }[];
+}
