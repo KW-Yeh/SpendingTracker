@@ -1,4 +1,4 @@
-import { getDb } from '@/utils/getAurora';
+import { getDb, getPool } from '@/utils/getAurora';
 
 /**
  * 查詢交易記錄
@@ -46,7 +46,12 @@ export async function getItems(params: {
     queryParams.push(parseInt(groupId));
     paramIndex++;
   } else if (email) {
-    query += ` AND u.email = $${paramIndex}`;
+    // 僅限使用者目前仍是成員的帳本
+    query += ` AND u.email = $${paramIndex}
+      AND EXISTS (
+        SELECT 1 FROM account_members am
+        WHERE am.account_id = t.account_id AND am.user_id = u.user_id
+      )`;
     queryParams.push(email);
     paramIndex++;
   }
@@ -72,9 +77,27 @@ export async function getItems(params: {
 }
 
 /**
- * 新增或更新交易記錄
+ * 查詢交易所屬的帳本；交易不存在時回傳 null
  */
-export async function putItem(data: SpendingRecord): Promise<{ id: string }> {
+export async function getItemAccountId(id: string): Promise<number | null> {
+  const db = await getPool();
+  const result = await db.query(
+    'SELECT account_id FROM transactions WHERE transaction_id = $1',
+    [id],
+  );
+  return result.rows[0]?.account_id ?? null;
+}
+
+/**
+ * 新增或更新交易記錄
+ *
+ * 只會更新同一帳本的交易；若該 id 已屬於其他帳本則不寫入並回傳 null
+ */
+export async function putItem(
+  data: SpendingRecord,
+  accountId: number,
+  recordedByUserId: number,
+): Promise<{ id: string } | null> {
   const {
     id,
     necessity,
@@ -83,8 +106,6 @@ export async function putItem(data: SpendingRecord): Promise<{ id: string }> {
     amount,
     description,
     type,
-    groupId,
-    'user-token': userToken,
   } = data;
 
   // 驗證必要欄位
@@ -93,18 +114,6 @@ export async function putItem(data: SpendingRecord): Promise<{ id: string }> {
   }
 
   const pool = await getDb();
-
-  // 查詢 user_id
-  let userId = 1; // 預設值
-  if (userToken) {
-    const userResult = await pool.query(
-      'SELECT user_id FROM users WHERE email = $1',
-      [userToken],
-    );
-    if (userResult.rows.length > 0) {
-      userId = userResult.rows[0].user_id;
-    }
-  }
 
   // 使用 UPSERT (INSERT ... ON CONFLICT)
   const query = `
@@ -129,13 +138,14 @@ export async function putItem(data: SpendingRecord): Promise<{ id: string }> {
       description = EXCLUDED.description,
       type = EXCLUDED.type,
       updated_at = NOW()
+    WHERE transactions.account_id = EXCLUDED.account_id
     RETURNING transaction_id as id, updated_at
   `;
 
   const queryParams = [
     id,
-    groupId || 1, // 預設 account_id = 1
-    userId,
+    accountId,
+    recordedByUserId,
     necessity,
     date,
     category,
@@ -145,7 +155,7 @@ export async function putItem(data: SpendingRecord): Promise<{ id: string }> {
   ];
 
   const result = await pool.query(query, queryParams);
-  return result.rows[0];
+  return result.rows[0] ?? null;
 }
 
 /**

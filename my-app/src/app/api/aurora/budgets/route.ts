@@ -1,68 +1,35 @@
-import { getBudget, putBudget, deleteBudget } from '@/services/budget';
-import { NextResponse } from 'next/server';
+import { deleteBudget, getBudget, putBudget } from '@/services/budget';
+import {
+  parseId,
+  requireMembership,
+  requireUser,
+  withApiErrors,
+} from '@/utils/apiAuth';
 
-export async function GET(req: Request) {
-  try {
-    const url = new URL(req.url);
-    const accountId = url.searchParams.get('account_id');
+export const GET = withApiErrors(async (req) => {
+  const user = await requireUser();
+  const accountId = parseId(
+    new URL(req.url).searchParams.get('account_id'),
+    '缺少帳本 ID',
+  );
+  await requireMembership(user, accountId, 'read');
+  return Response.json(await getBudget(accountId));
+});
 
-    if (!accountId) {
-      return Response.json({ message: '缺少帳本 ID' }, { status: 400 });
-    }
+export const PUT = withApiErrors(async (req) => {
+  const user = await requireUser();
+  const body = await req.json();
+  const accountId = parseId(body.account_id, '缺少帳本 ID');
+  await requireMembership(user, accountId, 'write');
+  return Response.json(await putBudget({ ...body, account_id: accountId }));
+});
 
-    const data = await getBudget(Number(accountId));
-    return NextResponse.json(data);
-  } catch (error) {
-    console.error(error);
-    return Response.json(
-      {
-        status: false,
-        message:
-          error instanceof Error ? error.message : 'Internal Server Error',
-      },
-      { status: 500 },
-    );
-  }
-}
-
-export async function PUT(req: Request) {
-  try {
-    const body = await req.json();
-    const result = await putBudget(body);
-    return Response.json(result);
-  } catch (error) {
-    console.error(error);
-    return Response.json(
-      {
-        status: false,
-        message:
-          error instanceof Error ? error.message : 'Internal Server Error',
-      },
-      { status: 500 },
-    );
-  }
-}
-
-export async function DELETE(req: Request) {
-  try {
-    const url = new URL(req.url);
-    const accountId = url.searchParams.get('account_id');
-
-    if (!accountId) {
-      return Response.json({ message: '缺少帳本 ID' }, { status: 400 });
-    }
-
-    const result = await deleteBudget(Number(accountId));
-    return Response.json(result);
-  } catch (error) {
-    console.error(error);
-    return Response.json(
-      {
-        status: false,
-        message:
-          error instanceof Error ? error.message : 'Internal Server Error',
-      },
-      { status: 500 },
-    );
-  }
-}
+export const DELETE = withApiErrors(async (req) => {
+  const user = await requireUser();
+  const accountId = parseId(
+    new URL(req.url).searchParams.get('account_id'),
+    '缺少帳本 ID',
+  );
+  await requireMembership(user, accountId, 'write');
+  return Response.json(await deleteBudget(accountId));
+});

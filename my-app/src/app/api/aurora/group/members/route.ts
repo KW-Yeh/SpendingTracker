@@ -1,26 +1,17 @@
 import { getGroupMembers } from '@/services/group';
-import { NextResponse } from 'next/server';
+import {
+  parseId,
+  requireMembership,
+  requireUser,
+  withApiErrors,
+} from '@/utils/apiAuth';
 
-export async function GET(req: Request) {
-  try {
-    const url = new URL(req.url);
-    const accountId = url.searchParams.get('account_id');
-
-    if (!accountId) {
-      return Response.json({ message: '缺少帳本 ID' }, { status: 400 });
-    }
-
-    const data = await getGroupMembers(Number(accountId));
-    return NextResponse.json(data);
-  } catch (error) {
-    console.error(error);
-    return Response.json(
-      {
-        status: false,
-        message:
-          error instanceof Error ? error.message : 'Internal Server Error',
-      },
-      { status: 500 },
-    );
-  }
-}
+export const GET = withApiErrors(async (req) => {
+  const user = await requireUser();
+  const accountId = parseId(
+    new URL(req.url).searchParams.get('account_id'),
+    '缺少帳本 ID',
+  );
+  await requireMembership(user, accountId, 'read');
+  return Response.json(await getGroupMembers(accountId));
+});

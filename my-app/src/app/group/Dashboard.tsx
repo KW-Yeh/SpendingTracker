@@ -272,7 +272,14 @@ const GroupCard = ({
         if (confirmLeave && userData) {
           setLoading(true);
           try {
-            await removeGroupMember(group.account_id!, userData.user_id);
+            const result = await removeGroupMember(
+              group.account_id!,
+              userData.user_id,
+            );
+            if (!result.status) {
+              alert(result.message);
+              return;
+            }
             alert('已離開群組');
             refresh();
           } catch (error) {

@@ -1,9 +1,9 @@
 import { getPool } from '@/utils/getAurora';
 import { NextResponse } from 'next/server';
 import { FEATURE_FLAGS } from '@/config/features';
-import { getUser } from '@/services/user';
 import { getUserGroups } from '@/services/group';
 import { getItems } from '@/services/transaction';
+import { assertSelf, requireUser, withApiErrors } from '@/utils/apiAuth';
 
 /**
  * Dashboard Data API with Optimized and Legacy Modes
@@ -17,33 +17,15 @@ import { getItems } from '@/services/transaction';
  *   - Uses original multi-query approach (3-4 queries)
  *   - Fallback if SQL functions are not available
  */
-export async function GET(req: Request) {
-  try {
-    const url = new URL(req.url);
-    const queryParams = url.searchParams;
-    const userId = queryParams.get('userId');
+export const GET = withApiErrors(async (req) => {
+  const user = await requireUser();
+  assertSelf(user, new URL(req.url).searchParams.get('userId'));
 
-    if (!userId) {
-      return NextResponse.json(
-        { status: false, message: 'Missing userId parameter' },
-        { status: 400 },
-      );
-    }
-
-    // Check feature flag to determine which implementation to use
-    if (FEATURE_FLAGS.USE_OPTIMIZED_DASHBOARD) {
-      return await getOptimizedDashboardData(Number(userId));
-    } else {
-      return await getLegacyDashboardData(Number(userId));
-    }
-  } catch (error) {
-    console.error('[Dashboard API] Error:', error);
-    return NextResponse.json(
-      { status: false, message: 'Internal Server Error' },
-      { status: 500 },
-    );
-  }
-}
+  // Check feature flag to determine which implementation to use
+  return FEATURE_FLAGS.USE_OPTIMIZED_DASHBOARD
+    ? getOptimizedDashboardData(user.user_id)
+    : getLegacyDashboardData(user);
+});
 
 /**
  * Optimized implementation using SQL function
@@ -82,19 +64,9 @@ async function getOptimizedDashboardData(userId: number) {
 /**
  * Legacy implementation using multiple queries
  */
-async function getLegacyDashboardData(userId: number) {
-  // Get user data
-  const user = await getUser(String(userId));
-
-  if (!user) {
-    return NextResponse.json({
-      status: false,
-      message: 'User not found',
-    });
-  }
-
+async function getLegacyDashboardData(user: User) {
   // Get user's groups
-  const groups = await getUserGroups(userId);
+  const groups = await getUserGroups(user.user_id);
 
   // Get recent transactions (last 30 days) from all user's groups
   const groupIds = groups.map((g) => g.account_id);

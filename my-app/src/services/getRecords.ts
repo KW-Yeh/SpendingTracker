@@ -21,7 +21,11 @@ export const getItems = async (
     }
     if (startDate) query.set('startDate', startDate);
     if (endDate) query.set('endDate', endDate);
-    const data = await fetch(`${URL}?${query}`).then((res) => res.json());
+    const res = await fetch(`${URL}?${query}`);
+    const data = await res.json();
+    if (!res.ok) {
+      return { status: false, data: [], message: data?.message ?? '查詢失敗' };
+    }
     return { status: true, data, message: 'success' };
   } catch (error) {
     console.error(error);

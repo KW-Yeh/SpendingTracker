@@ -1,44 +1,63 @@
-import { deleteItem, getItems, putItem } from '@/services/transaction';
-import { NextResponse } from 'next/server';
+import {
+  deleteItem,
+  getItemAccountId,
+  getItems,
+  putItem,
+} from '@/services/transaction';
+import {
+  ApiError,
+  parseId,
+  requireMembership,
+  requireUser,
+  withApiErrors,
+} from '@/utils/apiAuth';
 
-export async function PUT(req: Request) {
-  try {
-    const body = await req.json();
-    await putItem(body);
-    return Response.json({ status: true, message: 'success' });
-  } catch (error) {
-    console.error(error);
-    return Response.json({ status: false, message: 'Internal Server Error' });
-  }
-}
+export const PUT = withApiErrors(async (req) => {
+  const user = await requireUser();
+  const body = await req.json();
+  const accountId = parseId(body.groupId, '缺少帳本 ID');
+  await requireMembership(user, accountId, 'write');
 
-export async function GET(req: Request) {
-  try {
-    const url = new URL(req.url);
-    const queryParams = url.searchParams;
-    const groupId = queryParams.get('groupId') ?? undefined;
-    const email = queryParams.get('email') ?? undefined;
-    const startDate = queryParams.get('startDate') ?? undefined;
-    const endDate = queryParams.get('endDate') ?? undefined;
-    const data = await getItems({ groupId, email, startDate, endDate });
-    // console.log('API GET items:', data);
-    return NextResponse.json(data);
-  } catch (error) {
-    console.error(error);
-    return Response.json({ status: false, message: 'Internal Server Error' });
-  }
-}
+  const saved = await putItem(body, accountId, user.user_id);
+  // The id already belongs to a transaction in a different ledger.
+  if (!saved) throw new ApiError(403, '無法修改其他帳本的交易');
+  return Response.json({ status: true, message: 'success' });
+});
 
-export async function DELETE(req: Request) {
-  try {
-    const url = new URL(req.url);
-    const queryParams = url.searchParams;
-    const id = queryParams.get('id');
-    if (!id) return Response.json({ status: false, message: 'Missing ID' });
-    await deleteItem(id);
-    return Response.json({ status: true, message: 'success' });
-  } catch (error) {
-    console.error(error);
-    return Response.json({ status: false, message: 'Internal Server Error' });
+export const GET = withApiErrors(async (req) => {
+  const user = await requireUser();
+  const params = new URL(req.url).searchParams;
+  const groupId = params.get('groupId');
+  const email = params.get('email');
+  const startDate = params.get('startDate') ?? undefined;
+  const endDate = params.get('endDate') ?? undefined;
+
+  if (groupId) {
+    const accountId = parseId(groupId, '無效的帳本 ID');
+    await requireMembership(user, accountId, 'read');
+    return Response.json(
+      await getItems({ groupId: String(accountId), startDate, endDate }),
+    );
   }
-}
+
+  if (!email) throw new ApiError(400, '缺少群組 ID 或信箱資訊');
+  if (email !== user.email) {
+    throw new ApiError(403, '無法存取其他使用者的資料');
+  }
+  return Response.json(
+    await getItems({ email: user.email, startDate, endDate }),
+  );
+});
+
+export const DELETE = withApiErrors(async (req) => {
+  const user = await requireUser();
+  const id = new URL(req.url).searchParams.get('id');
+  if (!id) throw new ApiError(400, 'Missing ID');
+
+  const accountId = await getItemAccountId(id);
+  if (accountId === null) throw new ApiError(404, '找不到該項目');
+  await requireMembership(user, accountId, 'write');
+
+  await deleteItem(id);
+  return Response.json({ status: true, message: 'success' });
+});

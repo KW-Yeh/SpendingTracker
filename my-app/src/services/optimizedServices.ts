@@ -138,7 +138,10 @@ export async function getBudgetPageData(
 
 /**
  * Server-side version of getDashboardData
- * Use this in Server Components
+ *
+ * Currently unused. The route requires a session and this fetch does not
+ * forward cookies, so it would get a 401: use `getDashboardDataDirect` from
+ * `optimizedServicesServer.ts` instead.
  */
 export async function getDashboardDataServer(
   userId: number
@@ -177,7 +180,10 @@ export async function getDashboardDataServer(
 
 /**
  * Server-side version of getBudgetPageData
- * Use this in Server Components
+ *
+ * Currently unused. The route requires a session and this fetch does not
+ * forward cookies, so it would get a 401: use `getBudgetPageDataDirect` from
+ * `optimizedServicesServer.ts` instead.
  */
 export async function getBudgetPageDataServer(
   accountId: number,

@@ -198,7 +198,9 @@ export const SpendingProvider = ({ children }: { children: ReactNode }) => {
       } catch (error) {
         console.error('[SpendingProvider] Error adding record to API:', error);
         handleSetState(prevData);
-        toast.error('新增失敗，請再試一次');
+        toast.error('新增失敗，請再試一次', {
+          description: error instanceof Error ? error.message : undefined,
+        });
       }
     },
     [mockMode, state.data, handleSetState],
@@ -236,7 +238,9 @@ export const SpendingProvider = ({ children }: { children: ReactNode }) => {
           error,
         );
         handleSetState(prevData);
-        toast.error('更新失敗，請再試一次');
+        toast.error('更新失敗，請再試一次', {
+          description: error instanceof Error ? error.message : undefined,
+        });
       }
     },
     [mockMode, state.data, handleSetState],
@@ -272,7 +276,9 @@ export const SpendingProvider = ({ children }: { children: ReactNode }) => {
           error,
         );
         handleSetState(prevData);
-        toast.error('刪除失敗，請再試一次');
+        toast.error('刪除失敗，請再試一次', {
+          description: error instanceof Error ? error.message : undefined,
+        });
       }
     },
     [mockMode, state.data, handleSetState],

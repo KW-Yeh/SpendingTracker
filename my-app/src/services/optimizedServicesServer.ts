@@ -4,6 +4,9 @@
  * These functions are designed for Server Components and Server Actions.
  * They directly query the database without HTTP overhead.
  *
+ * They bypass the API routes and therefore their authorization: callers must
+ * run `requireUser` / `requireMembership` (`@/utils/apiAuth`) first.
+ *
  * Performance: Even faster than API routes (no HTTP round trip)
  */
 

@@ -12,9 +12,11 @@ export const getBudget = async (
       return { status: false, data: null, message: '缺少帳本 ID' };
     }
 
-    const data = await fetch(`${URL}?account_id=${accountId}`).then((res) =>
-      res.json(),
-    );
+    const res = await fetch(`${URL}?account_id=${accountId}`);
+    const data = await res.json();
+    if (!res.ok) {
+      return { status: false, data: null, message: data?.message ?? '查詢失敗' };
+    }
 
     return { status: true, data, message: 'success' };
   } catch (error) {
@@ -34,13 +36,17 @@ export const putBudget = async (data: {
   message: string;
 }> => {
   try {
-    const result = await fetch(URL, {
+    const res = await fetch(URL, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(data),
-    }).then((res) => res.json());
+    });
+    const result = await res.json();
+    if (!res.ok) {
+      return { status: false, message: result?.message ?? '更新失敗' };
+    }
 
     return { status: true, data: result, message: 'success' };
   } catch (error) {
@@ -56,9 +62,13 @@ export const deleteBudget = async (
   message: string;
 }> => {
   try {
-    await fetch(`${URL}?account_id=${accountId}`, {
+    const res = await fetch(`${URL}?account_id=${accountId}`, {
       method: 'DELETE',
     });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      return { status: false, message: body?.message ?? '刪除失敗' };
+    }
 
     return { status: true, message: 'success' };
   } catch (error) {

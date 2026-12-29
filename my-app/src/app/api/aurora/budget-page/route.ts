@@ -3,6 +3,12 @@ import { NextResponse } from 'next/server';
 import { FEATURE_FLAGS } from '@/config/features';
 import { getBudget } from '@/services/budget';
 import { getItems } from '@/services/transaction';
+import {
+  parseId,
+  requireMembership,
+  requireUser,
+  withApiErrors,
+} from '@/utils/apiAuth';
 
 /**
  * Budget Page Data API with Optimized and Legacy Modes
@@ -16,40 +22,21 @@ import { getItems } from '@/services/transaction';
  *   - Uses original multi-query approach (2-3 queries)
  *   - Fallback if SQL functions are not available
  */
-export async function GET(req: Request) {
-  try {
-    const url = new URL(req.url);
-    const queryParams = url.searchParams;
-    const accountId = queryParams.get('accountId');
-    const year = queryParams.get('year');
+export const GET = withApiErrors(async (req) => {
+  const user = await requireUser();
+  const params = new URL(req.url).searchParams;
+  const accountId = parseId(
+    params.get('accountId'),
+    'Missing accountId parameter',
+  );
+  const year = Number(params.get('year')) || undefined;
+  await requireMembership(user, accountId, 'read');
 
-    if (!accountId) {
-      return NextResponse.json(
-        { status: false, message: 'Missing accountId parameter' },
-        { status: 400 },
-      );
-    }
-
-    // Check feature flag to determine which implementation to use
-    if (FEATURE_FLAGS.USE_OPTIMIZED_BUDGET) {
-      return await getOptimizedBudgetData(
-        Number(accountId),
-        year ? Number(year) : undefined,
-      );
-    } else {
-      return await getLegacyBudgetData(
-        Number(accountId),
-        year ? Number(year) : undefined,
-      );
-    }
-  } catch (error) {
-    console.error('[Budget Page API] Error:', error);
-    return NextResponse.json(
-      { status: false, message: 'Internal Server Error' },
-      { status: 500 },
-    );
-  }
-}
+  // Check feature flag to determine which implementation to use
+  return FEATURE_FLAGS.USE_OPTIMIZED_BUDGET
+    ? getOptimizedBudgetData(accountId, year)
+    : getLegacyBudgetData(accountId, year);
+});
 
 /**
  * Optimized implementation using SQL function

@@ -2,7 +2,11 @@
 
 import { useMockMode } from '@/hooks/useMockMode';
 import { getUser, createUser, putUser } from '@/services/userServices';
-import { getCachedUser, setCachedUser } from '@/utils/localCache';
+import {
+  clearLocalCache,
+  getCachedUser,
+  setCachedUser,
+} from '@/utils/localCache';
 import { MOCK_USER } from '@/utils/mockData';
 import { isMockRequest } from '@/utils/mockMode';
 import { useSession } from 'next-auth/react';
@@ -69,13 +73,15 @@ export const UserConfigProvider = ({ children }: { children: ReactNode }) => {
     async (value: User) => {
       const updatedUser = { ...value, updated_at: new Date().toISOString() };
       try {
-        await putUser(updatedUser);
+        const res = await putUser(updatedUser);
+        if (!res.status) throw new Error(res.message);
         handleState(updatedUser);
       } catch (error) {
         console.error(
           '[UserConfigProvider] Error updating user in API:',
           error,
         );
+        throw error;
       }
     },
     [handleState],
@@ -148,6 +154,15 @@ export const UserConfigProvider = ({ children }: { children: ReactNode }) => {
     if (session?.user?.email && status === 'authenticated') {
       const email = session.user.email;
       const userName = session.user?.name || '匿名';
+
+      // The cache belongs to whoever signed in on this device before. The API
+      // rejects their ids for this session, so start over from a clean cache.
+      if (configRef.current && configRef.current.email !== email) {
+        if (isMockRequest()) return;
+        clearLocalCache();
+        window.location.reload();
+        return;
+      }
 
       // If syncUser() already resolved the user, nothing to bootstrap.
       if (configRef.current) return;

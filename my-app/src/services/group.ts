@@ -1,4 +1,42 @@
-import { getDb } from '@/utils/getAurora';
+import { getDb, getPool } from '@/utils/getAurora';
+
+/**
+ * 查詢使用者在帳本中的角色；非成員回傳 null
+ */
+export async function getMemberRole(
+  accountId: number,
+  userId: number,
+): Promise<string | null> {
+  const db = await getPool();
+  const result = await db.query(
+    'SELECT role FROM account_members WHERE account_id = $1 AND user_id = $2',
+    [accountId, userId],
+  );
+  if (result.rows.length === 0) return null;
+  return result.rows[0].role ?? '';
+}
+
+/**
+ * 透過邀請加入帳本（固定為 Viewer）。已是成員時保留原角色；帳本不存在時回傳 null
+ */
+export async function joinGroup(
+  accountId: number,
+  userId: number,
+): Promise<Pick<GroupMember, 'account_id' | 'user_id' | 'role'> | null> {
+  const db = await getPool();
+  await db.query(
+    `INSERT INTO account_members (account_id, user_id, role, updated_at)
+     SELECT account_id, $2, 'Viewer', NOW()
+     FROM accounts
+     WHERE account_id = $1
+     ON CONFLICT (account_id, user_id) DO NOTHING`,
+    [accountId, userId],
+  );
+  const role = await getMemberRole(accountId, userId);
+  return role === null
+    ? null
+    : { account_id: accountId, user_id: userId, role };
+}
 
 /**
  * 根據 ID 查詢群組

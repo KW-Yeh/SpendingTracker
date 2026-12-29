@@ -10,7 +10,11 @@ export const getUser = async (
   try {
     if (!id) return { status: false, data: null, message: '缺少 ID 資訊' };
     // console.log('[Client getUser] Fetching user with email:', id);
-    const data = await fetch(`${URL}?id=${id}`).then((res) => res.json());
+    const res = await fetch(`${URL}?id=${encodeURIComponent(id)}`);
+    const data = await res.json();
+    if (!res.ok) {
+      return { status: false, data: null, message: data?.message ?? '查詢失敗' };
+    }
     // console.log('[Client getUser] Response data:', data);
     const isUser = data && typeof data === 'object' && 'user_id' in data;
     return { status: true, data: isUser ? (data as User) : null, message: 'success' };
@@ -22,13 +26,17 @@ export const getUser = async (
 
 export const putUser = async (data: User) => {
   try {
-    await fetch(URL, {
+    const res = await fetch(URL, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(data),
     });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      return { status: false, message: body?.message ?? '更新失敗' };
+    }
     return { status: true, message: 'success' };
   } catch (error) {
     console.error(error);
