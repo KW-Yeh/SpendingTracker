@@ -1,6 +1,7 @@
 'use client';
 
 import { BookIcon } from '@/components/icons/BookIcon';
+import { BarChartIcon } from '@/components/icons/BarChartIcon';
 import { DeleteIcon } from '@/components/icons/DeleteIcon';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useUserConfigCtx } from '@/context/UserConfigProvider';
@@ -114,6 +115,25 @@ export const UserLayer = () => {
             </span>
             <span className="flex-1 text-sm font-medium text-gray-200">
               帳本管理
+            </span>
+            <ChevronRight />
+          </Link>
+        </RowGroup>
+      </div>
+
+      {/* ── 小工具 ────────────────────────────────────────── */}
+      <div>
+        <SectionLabel>小工具</SectionLabel>
+        <RowGroup>
+          <Link
+            href="/setting/widget"
+            className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.03]"
+          >
+            <span className="bg-primary-500/10 flex size-8 shrink-0 items-center justify-center rounded-lg">
+              <BarChartIcon className="text-primary-500 size-4" />
+            </span>
+            <span className="flex-1 text-sm font-medium text-gray-200">
+              iPhone 小工具（Scriptable）
             </span>
             <ChevronRight />
           </Link>

@@ -5,6 +5,6 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string>>;
 }) {
-  const { id } = await searchParams;
-  return <EditRecordContainer recordId={id} />;
+  const { id, from } = await searchParams;
+  return <EditRecordContainer recordId={id} fromWidget={from === 'widget'} />;
 }

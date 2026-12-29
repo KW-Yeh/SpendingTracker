@@ -154,6 +154,8 @@ export const SpendingProvider = ({ children }: { children: ReactNode }) => {
 
       try {
         const res = await getItems(groupId, email, startDate, endDate);
+        // A newer sync (e.g. the ledger was switched) supersedes this one.
+        if (inFlightKeyRef.current !== key) return;
         if (res.status) {
           handleSetState(res.data);
           // Mirror to localStorage when the period matches "now" — this is
@@ -166,8 +168,10 @@ export const SpendingProvider = ({ children }: { children: ReactNode }) => {
       } catch (error) {
         console.error('[SpendingProvider] Error fetching from API:', error);
       } finally {
-        inFlightKeyRef.current = null;
-        dispatch({ type: 'FETCH_END' });
+        if (inFlightKeyRef.current === key) {
+          inFlightKeyRef.current = null;
+          dispatch({ type: 'FETCH_END' });
+        }
       }
     },
     [mockMode, handleSetState],

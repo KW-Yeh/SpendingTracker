@@ -90,6 +90,14 @@ All API routes use `getPool()` and pattern: `GET/POST/PUT/DELETE` → query DB �
 
 Currently all flags are `true` (optimized). To fall back, set the flag to `false`.
 
+### Scriptable Widget
+
+`public/scriptable/spending-widget.js` is a template; `/setting/widget` fills in the origin, ledger id and token for the user to paste into Scriptable.
+
+- `POST /api/aurora/widget/token` — session-authenticated; issues a one-year, read-only HMAC token (`src/utils/widgetToken.ts`) for one ledger. Tokens are stateless: they can only be revoked by removing the user from the ledger or rotating `AUTH_SECRET`.
+- `GET /api/aurora/widget/summary` — Bearer token; returns `WidgetSummary`. Changing its shape breaks scripts already installed on phones, so keep it backwards compatible.
+- Widget links use `/edit?from=widget&groupId=…` and `/transactions?groupId=…`; `usePrepareData` selects that ledger.
+
 ### Services Layer
 
 Two service tiers:
@@ -109,6 +117,7 @@ Two service tiers:
 | `/budget` | Annual + monthly budget planning |
 | `/group` | Ledger group management, invite members |
 | `/setting` | User settings |
+| `/setting/widget` | Generates the Scriptable (iOS) widget script |
 | `/profile` | User profile page |
 | `/login` | OAuth login (Google + LINE) |
 | `/edit` | Edit expense (also rendered as intercepted modal via `@modal/(.)edit`) |
