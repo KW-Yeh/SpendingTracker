@@ -2,15 +2,17 @@ import 'server-only';
 import { createHmac, timingSafeEqual } from 'crypto';
 
 /**
- * Long-lived read-only credential for the Scriptable widget, which cannot
+ * Long-lived credential for the Scriptable widget, which cannot
  * share the browser's session cookie. The token is an HMAC-signed
  * `{ userId, groupId, exp }`, so no DB table is needed; it is only accepted by
- * `/api/aurora/widget/summary`, which also re-checks ledger membership.
+ * `/api/aurora/widget/*`, which also re-checks ledger membership.
  * Rotating AUTH_SECRET invalidates every token.
  */
 interface WidgetTokenPayload {
   userId: number;
   groupId: number;
+  /** May append records. Absent on early tokens, which are read-only. */
+  canAdd?: boolean;
   /** Unix seconds */
   exp: number;
 }
@@ -28,6 +30,7 @@ export const createWidgetToken = (userId: number, groupId: number) => {
   const payload: WidgetTokenPayload = {
     userId,
     groupId,
+    canAdd: true,
     exp: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');

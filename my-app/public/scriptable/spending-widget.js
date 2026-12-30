@@ -2,12 +2,14 @@
 // icon-color: blue; icon-glyph: wallet;
 
 // 消費追蹤小工具 — 由「設定 › iPhone 小工具」產生。
-// TOKEN 可讀取你的帳本摘要，請勿分享這份腳本。
+// TOKEN 可讀取帳本摘要並新增記錄，請勿分享這份腳本。
 const BASE_URL = '__BASE_URL__';
 const TOKEN = '__TOKEN__';
 const GROUP_ID = '__GROUP_ID__';
 
-const ADD_URL = `${BASE_URL}/edit?from=widget&groupId=${GROUP_ID}`;
+// 重新執行這份腳本並帶上 action，直接在 Scriptable 顯示記帳視窗。
+const RUN_URL = URLScheme.forRunningScript();
+const ADD_URL = `${RUN_URL}${RUN_URL.includes('?') ? '&' : '?'}action=add`;
 const LIST_URL = `${BASE_URL}/transactions?groupId=${GROUP_ID}`;
 const REFRESH_MINUTES = 15;
 
@@ -22,6 +24,31 @@ const COLOR = {
   track: new Color('#e8e8ed'),
   white: new Color('#ffffff'),
 };
+
+// 與網站的 src/utils/constants.ts 一致
+const OUTCOME_CATEGORIES = [
+  ['🍔', '飲食'],
+  ['👗', '服飾'],
+  ['🏠', '住宿'],
+  ['🚗', '交通'],
+  ['📚', '學習'],
+  ['🎲', '娛樂'],
+  ['🧻', '日常'],
+  ['💊', '醫療'],
+  ['📉', '投資'],
+  ['✨', '其他'],
+];
+const INCOME_CATEGORIES = [
+  ['📈', '投資'],
+  ['💰', '薪資'],
+  ['🎁', '獎金'],
+  ['✨', '其他'],
+];
+const ENTRY_KINDS = [
+  { label: '支出（必要）', type: 'Outcome', necessity: '必' },
+  { label: '支出（非必要）', type: 'Outcome', necessity: '非' },
+  { label: '收入', type: 'Income', necessity: '必' },
+];
 
 const money = (value) =>
   `$${Math.round(value)
@@ -278,11 +305,116 @@ function buildWidget(result, family) {
   return widget;
 }
 
-const family = config.widgetFamily ?? 'medium';
-const widget = buildWidget(await loadSummary(), family);
+// ── 快速記帳 ────────────────────────────────────────────
+// 顯示提示視窗，回傳所選按鈕的索引；取消為 -1。
+function ask({ title, message, actions, cancel }) {
+  const alert = new Alert();
+  alert.title = title;
+  if (message) alert.message = message;
+  actions.forEach((action) => alert.addAction(action));
+  if (cancel) alert.addCancelAction(cancel);
+  return alert.presentAlert();
+}
+
+// 金額、描述與收支類型；金額無效時保留輸入內容重新詢問。
+async function askEntry() {
+  const groupName = readCache()?.data.groupName;
+  let amountText = '';
+  let description = '';
+  let message = '輸入金額後選擇類型';
+  while (true) {
+    const alert = new Alert();
+    alert.title = groupName ? `快速記帳・${groupName}` : '快速記帳';
+    alert.message = message;
+    alert.addTextField('金額', amountText).setDecimalPadKeyboard();
+    alert.addTextField('描述（可不填）', description);
+    ENTRY_KINDS.forEach((kind) => alert.addAction(kind.label));
+    alert.addCancelAction('取消');
+
+    const index = await alert.presentAlert();
+    if (index === -1) return null;
+    amountText = alert.textFieldValue(0).trim();
+    description = alert.textFieldValue(1).trim();
+    const amount = Math.round(Number(amountText.replace(/,/g, '')) * 100) / 100;
+    if (amount > 0 && amount <= 9999999999) {
+      const { type, necessity } = ENTRY_KINDS[index];
+      return { amount, description, type, necessity };
+    }
+    message = '請輸入大於 0 的金額';
+  }
+}
+
+async function askCategory(entry) {
+  const categories =
+    entry.type === 'Income' ? INCOME_CATEGORIES : OUTCOME_CATEGORIES;
+  const sheet = new Alert();
+  sheet.title = `${money(entry.amount)} 的類別`;
+  categories.forEach(([emoji, label]) => sheet.addAction(`${emoji} ${label}`));
+  sheet.addCancelAction('取消');
+  const index = await sheet.presentSheet();
+  return index === -1 ? null : categories[index][0];
+}
+
+// 成功回傳 null，失敗回傳錯誤訊息。
+async function saveRecord(record) {
+  try {
+    const req = new Request(`${BASE_URL}/api/aurora/widget/records`);
+    req.method = 'POST';
+    req.headers = {
+      Authorization: `Bearer ${TOKEN}`,
+      'Content-Type': 'application/json',
+    };
+    req.body = JSON.stringify(record);
+    req.timeoutInterval = 15;
+    const body = await req.loadJSON();
+    return body.status ? null : body.message;
+  } catch (error) {
+    console.error(error);
+    return '無法連線，請確認網路後重試';
+  }
+}
+
+async function quickAdd() {
+  while (true) {
+    const entry = await askEntry();
+    if (!entry) return;
+    const category = await askCategory(entry);
+    if (!category) return;
+
+    // 重試時沿用同一個 id，避免逾時後重複記帳。
+    const record = { ...entry, category, id: UUID.string() };
+    let error = await saveRecord(record);
+    while (error) {
+      const retry = await ask({
+        title: '記帳失敗',
+        message: error,
+        actions: ['重試'],
+        cancel: '放棄',
+      });
+      if (retry === -1) return;
+      error = await saveRecord(record);
+    }
+
+    const { data, stale } = await loadSummary();
+    const next = await ask({
+      title: `已記錄 ${category} ${money(entry.amount)}`,
+      message:
+        data && !stale
+          ? `本月花費 ${money(data.monthOutcome)}，今日 ${money(data.todayOutcome)}`
+          : undefined,
+      actions: ['再記一筆'],
+      cancel: '完成',
+    });
+    if (next === -1) return;
+  }
+}
+
+// ── 執行 ────────────────────────────────────────────────
 if (config.runsInWidget) {
-  Script.setWidget(widget);
+  Script.setWidget(buildWidget(await loadSummary(), config.widgetFamily));
+} else if (args.queryParameters.action === 'add') {
+  await quickAdd();
 } else {
-  await widget.presentMedium();
+  await buildWidget(await loadSummary(), 'medium').presentMedium();
 }
 Script.complete();
