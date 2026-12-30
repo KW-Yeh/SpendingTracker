@@ -99,6 +99,32 @@ export async function getWidgetSummary(params: {
 }
 
 /**
+ * 期間內的所有記錄，由新到舊
+ */
+export async function getWidgetRecords(
+  groupId: number,
+  start: string,
+  end: string,
+): Promise<WidgetRecord[]> {
+  const pool = await getPool();
+  const result = await pool.query(
+    `SELECT "date", category, description, amount, type, necessity
+     FROM transactions
+     WHERE account_id = $1 AND "date" >= $2 AND "date" < $3
+     ORDER BY "date" DESC`,
+    [groupId, start, end],
+  );
+  return result.rows.map((row) => ({
+    date: new Date(row.date).toISOString(),
+    category: row.category ?? '',
+    description: row.description ?? '',
+    amount: Number(row.amount),
+    type: row.type,
+    necessity: row.necessity ?? '',
+  }));
+}
+
+/**
  * 由小工具新增一筆記錄。只新增、不覆寫：id 已存在時（重試）不做任何事。
  */
 export async function addWidgetRecord(record: {

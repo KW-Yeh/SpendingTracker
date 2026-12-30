@@ -1,12 +1,47 @@
-import { addWidgetRecord } from '@/services/widget';
+import { addWidgetRecord, getWidgetRecords } from '@/services/widget';
 import { ApiError, requireMembership, withApiErrors } from '@/utils/apiAuth';
 import { Necessity, SpendingType } from '@/utils/constants';
+import { getLocalPeriods, parseTzOffset } from '@/utils/getLocalPeriods';
 import { getSpendingCategoryMap } from '@/utils/getSpendingCategoryMap';
 import { verifyWidgetToken } from '@/utils/widgetToken';
 
 const MAX_AMOUNT = 9_999_999_999; // NUMERIC(12, 2)
+const MAX_MONTH_OFFSET = 1200;
 const MAX_DESCRIPTION_LENGTH = 200;
 const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+const requireWidgetToken = (req: Request) => {
+  const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+  const payload = token ? verifyWidgetToken(token) : null;
+  if (!payload) throw new ApiError(401, '授權已失效，請重新產生腳本');
+  return payload;
+};
+
+/** One month of records; `monthOffset` counts back from this month (0, -1…). */
+export const GET = withApiErrors(async (req) => {
+  const payload = requireWidgetToken(req);
+  await requireMembership({ user_id: payload.userId }, payload.groupId, 'read');
+
+  const params = new URL(req.url).searchParams;
+  const monthOffset = Number(params.get('monthOffset') ?? 0);
+  if (
+    !Number.isInteger(monthOffset) ||
+    Math.abs(monthOffset) > MAX_MONTH_OFFSET
+  ) {
+    throw new ApiError(400, '無效的月份');
+  }
+
+  const { year, month, monthStart, monthEnd } = getLocalPeriods(
+    new Date(),
+    parseTzOffset(params.get('tzOffset')),
+    monthOffset,
+  );
+  const records = await getWidgetRecords(payload.groupId, monthStart, monthEnd);
+  return Response.json(
+    { status: true, data: { year, month, records } },
+    { headers: { 'Cache-Control': 'private, no-store' } },
+  );
+});
 
 /**
  * Adds one record from the Scriptable quick-entry dialog (Bearer widget token).
@@ -14,9 +49,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  * keeps a leaked token from altering past records.
  */
 export const POST = withApiErrors(async (req) => {
-  const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  const payload = token ? verifyWidgetToken(token) : null;
-  if (!payload) throw new ApiError(401, '授權已失效，請重新產生腳本');
+  const payload = requireWidgetToken(req);
   if (!payload.canAdd) {
     throw new ApiError(403, '此腳本僅能查看，請重新產生腳本');
   }

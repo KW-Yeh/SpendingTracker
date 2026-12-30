@@ -103,10 +103,11 @@ export const WidgetSetup = () => {
 
       <ul className="list-disc space-y-1 pl-5 text-xs text-gray-400">
         <li>
-          腳本可查看此帳本的摘要並新增記錄，請勿分享給他人。授權一年後到期。
+          腳本可查看此帳本的記錄並新增記錄，請勿分享給他人。授權一年後到期。
         </li>
-        <li>「快速記帳」會在 Scriptable 直接跳出輸入視窗，不需開啟網頁。</li>
-        <li>「查看記錄」會以 Safari 開啟，第一次使用請先在 Safari 登入。</li>
+        <li>
+          「快速記帳」和「查看記錄」都會在 Scriptable 直接顯示，不需登入網頁。
+        </li>
         <li>更新頻率由 iOS 決定，通常約 15 分鐘以上更新一次。</li>
         <li>小尺寸只支援一個點擊動作，點擊後會直接開始記帳。</li>
       </ul>

@@ -244,3 +244,13 @@ interface WidgetSummary {
     type: string;
   }[];
 }
+
+// Item of GET /api/aurora/widget/records
+interface WidgetRecord {
+  date: string;
+  category: string;
+  description: string;
+  amount: number;
+  type: string;
+  necessity: string;
+}

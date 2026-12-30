@@ -1,9 +1,7 @@
 import { getWidgetSummary } from '@/services/widget';
+import { parseTzOffset } from '@/utils/getLocalPeriods';
 import { verifyWidgetToken } from '@/utils/widgetToken';
 import { NextResponse } from 'next/server';
-
-const DEFAULT_TZ_OFFSET = -480; // Asia/Taipei
-const MAX_TZ_OFFSET = 14 * 60;
 
 /** Spending summary for the Scriptable widget (Bearer widget token). */
 export async function GET(req: Request) {
@@ -17,12 +15,9 @@ export async function GET(req: Request) {
       );
     }
 
-    const rawOffset = new URL(req.url).searchParams.get('tzOffset');
-    const parsedOffset = rawOffset ? Number(rawOffset) : DEFAULT_TZ_OFFSET;
-    const tzOffset =
-      Number.isInteger(parsedOffset) && Math.abs(parsedOffset) <= MAX_TZ_OFFSET
-        ? parsedOffset
-        : DEFAULT_TZ_OFFSET;
+    const tzOffset = parseTzOffset(
+      new URL(req.url).searchParams.get('tzOffset'),
+    );
 
     const data = await getWidgetSummary({
       userId: payload.userId,

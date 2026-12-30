@@ -82,7 +82,7 @@ Key contexts:
 
 ### API Routes (`src/app/api/aurora/`)
 
-All API routes (except the token-authenticated `widget/summary`) require a signed-in session and check ledger membership/role via `src/utils/apiAuth.ts` (401/403 with `{ status: false, message }`). The only endpoints reachable without a DB user or membership are `GET`/`POST user` and the invite preview (`GET groups?type=single`), which still need a session.
+All API routes (except the token-authenticated `widget/summary` and `widget/records`) require a signed-in session and check ledger membership/role via `src/utils/apiAuth.ts` (401/403 with `{ status: false, message }`). The only endpoints reachable without a DB user or membership are `GET`/`POST user` and the invite preview (`GET groups?type=single`), which still need a session.
 
 All API routes use `getPool()` and pattern: `GET/POST/PUT/DELETE` → query DB → return `{ status: boolean, data?, message? }`.
 
@@ -98,9 +98,10 @@ Currently all flags are `true` (optimized). To fall back, set the flag to `false
 
 - `POST /api/aurora/widget/token` — session-authenticated; issues a one-year HMAC token (`src/utils/widgetToken.ts`) for one ledger. Tokens are stateless: they can only be revoked by removing the user from the ledger or rotating `AUTH_SECRET`.
 - `GET /api/aurora/widget/summary` — Bearer token; returns `WidgetSummary`. Changing its shape breaks scripts already installed on phones, so keep it backwards compatible.
+- `GET /api/aurora/widget/records` — Bearer token; one month of records (`monthOffset`, `tzOffset`).
 - `POST /api/aurora/widget/records` — Bearer token with `canAdd`; append-only (never updates or deletes). Tokens issued before this route lack `canAdd` and stay read-only.
-- Quick entry runs natively: the button reopens the script in Scriptable with `?action=add`, which shows input dialogs. The category lists in the script mirror `src/utils/constants.ts`.
-- Web links use `/transactions?groupId=…` (and `/edit?from=widget&groupId=…` in earlier scripts); `usePrepareData` selects that ledger.
+- Both buttons reopen the script in Scriptable: `?action=add` shows an entry form, `?action=list` the monthly records (native `UITable`s). The category lists in the script mirror `src/utils/constants.ts`.
+- Web links use `/transactions?groupId=…` (and `/edit?from=widget&groupId=…` in the earliest scripts); `usePrepareData` selects that ledger.
 
 ### Services Layer
 
