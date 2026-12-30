@@ -96,9 +96,11 @@ Currently all flags are `true` (optimized). To fall back, set the flag to `false
 
 `public/scriptable/spending-widget.js` is a template; `/setting/widget` fills in the origin, ledger id and token for the user to paste into Scriptable.
 
-- `POST /api/aurora/widget/token` — session-authenticated; issues a one-year, read-only HMAC token (`src/utils/widgetToken.ts`) for one ledger. Tokens are stateless: they can only be revoked by removing the user from the ledger or rotating `AUTH_SECRET`.
+- `POST /api/aurora/widget/token` — session-authenticated; issues a one-year HMAC token (`src/utils/widgetToken.ts`) for one ledger. Tokens are stateless: they can only be revoked by removing the user from the ledger or rotating `AUTH_SECRET`.
 - `GET /api/aurora/widget/summary` — Bearer token; returns `WidgetSummary`. Changing its shape breaks scripts already installed on phones, so keep it backwards compatible.
-- Widget links use `/edit?from=widget&groupId=…` and `/transactions?groupId=…`; `usePrepareData` selects that ledger.
+- `POST /api/aurora/widget/records` — Bearer token with `canAdd`; append-only (never updates or deletes). Tokens issued before this route lack `canAdd` and stay read-only.
+- Quick entry runs natively: the button reopens the script in Scriptable with `?action=add`, which shows input dialogs. The category lists in the script mirror `src/utils/constants.ts`.
+- Web links use `/transactions?groupId=…` (and `/edit?from=widget&groupId=…` in earlier scripts); `usePrepareData` selects that ledger.
 
 ### Services Layer
 

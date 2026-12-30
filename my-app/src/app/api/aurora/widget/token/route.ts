@@ -3,7 +3,7 @@ import { getMemberIdByEmail } from '@/services/widget';
 import { createWidgetToken } from '@/utils/widgetToken';
 import { NextResponse } from 'next/server';
 
-/** Issues a read-only widget token for one ledger the signed-in user is in. */
+/** Issues a widget token (read summary, append records) for one ledger the signed-in user is in. */
 export async function POST(req: Request) {
   try {
     const session = await auth();

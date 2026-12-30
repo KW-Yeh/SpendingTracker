@@ -97,3 +97,37 @@ export async function getWidgetSummary(params: {
     })),
   };
 }
+
+/**
+ * 由小工具新增一筆記錄。只新增、不覆寫：id 已存在時（重試）不做任何事。
+ */
+export async function addWidgetRecord(record: {
+  id: string;
+  accountId: number;
+  userId: number;
+  type: string;
+  necessity: string;
+  category: string;
+  amount: number;
+  description: string;
+}): Promise<void> {
+  const pool = await getPool();
+  await pool.query(
+    `INSERT INTO transactions (
+       transaction_id, account_id, recorded_by_user_id, necessity, "date",
+       category, amount, description, type, updated_at
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+     ON CONFLICT (transaction_id) DO NOTHING`,
+    [
+      record.id,
+      record.accountId,
+      record.userId,
+      record.necessity,
+      new Date().toISOString(),
+      record.category,
+      record.amount,
+      record.description,
+      record.type,
+    ],
+  );
+}

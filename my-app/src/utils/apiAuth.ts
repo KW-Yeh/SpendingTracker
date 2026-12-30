@@ -100,7 +100,7 @@ export function parseId(value: unknown, message: string): number {
 
 /** Requires the user to hold a sufficient role in the ledger. */
 export async function requireMembership(
-  user: User,
+  user: Pick<User, 'user_id'>,
   accountId: number,
   access: AccessLevel,
 ): Promise<void> {
