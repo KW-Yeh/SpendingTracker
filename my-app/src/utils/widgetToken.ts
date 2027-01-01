@@ -11,7 +11,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 interface WidgetTokenPayload {
   userId: number;
   groupId: number;
-  /** May append records. Absent on early tokens, which are read-only. */
+  /** May append records. Only on tokens issued for scripts with a native entry form. */
   canAdd?: boolean;
   /** Unix seconds */
   exp: number;
@@ -30,7 +30,6 @@ export const createWidgetToken = (userId: number, groupId: number) => {
   const payload: WidgetTokenPayload = {
     userId,
     groupId,
-    canAdd: true,
     exp: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
