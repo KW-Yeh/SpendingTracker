@@ -99,9 +99,9 @@ Currently all flags are `true` (optimized). To fall back, set the flag to `false
 - `POST /api/aurora/widget/token` — session-authenticated; issues a one-year HMAC token (`src/utils/widgetToken.ts`) for one ledger. Tokens are stateless: they can only be revoked by removing the user from the ledger or rotating `AUTH_SECRET`.
 - `GET /api/aurora/widget/summary` — Bearer token; returns `WidgetSummary`. Changing its shape breaks scripts already installed on phones, so keep it backwards compatible.
 - `GET /api/aurora/widget/records` — Bearer token; one month of records (`monthOffset`, `tzOffset`).
-- `POST /api/aurora/widget/records` — Bearer token with `canAdd`; append-only (never updates or deletes). Tokens issued before this route lack `canAdd` and stay read-only.
-- Both buttons reopen the script in Scriptable: `?action=add` shows an entry form, `?action=list` the monthly records (native `UITable`s). The category lists in the script mirror `src/utils/constants.ts`.
-- Web links use `/transactions?groupId=…` (and `/edit?from=widget&groupId=…` in the earliest scripts); `usePrepareData` selects that ledger.
+- `POST /api/aurora/widget/records` — Bearer token with `canAdd`; append-only (never updates or deletes). Kept only for installed scripts that have a native entry form; new tokens lack `canAdd` and are read-only.
+- Widget taps open the website in the browser: `/edit?from=widget&groupId=…` and `/transactions?groupId=…`; `usePrepareData` selects that ledger. Opening the installed PWA via `webapp://` was tested on a device and does not work.
+- `GET`/`POST widget/records` are no longer called by the current script, but earlier installed scripts still use them.
 
 ### Services Layer
 

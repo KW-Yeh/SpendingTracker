@@ -44,7 +44,8 @@ export const GET = withApiErrors(async (req) => {
 });
 
 /**
- * Adds one record from the Scriptable quick-entry dialog (Bearer widget token).
+ * Adds one record from the native entry form of earlier Scriptable scripts
+ * (Bearer widget token). Current scripts open the website instead.
  * Append-only: an existing id is left untouched, which makes retries safe and
  * keeps a leaked token from altering past records.
  */
